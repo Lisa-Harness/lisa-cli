@@ -1071,11 +1071,22 @@ function Install-LisaHarness {
     if (-not $lisaCmd) {
         throw "lisa was installed but is not on PATH. Add $(Join-Path $HOME ".local\bin") to your PATH, then reopen your shell."
     }
-    $lisaVersion = (& lisa --version 2>&1 | Select-Object -Last 1)
+    $lisaVersionLines = @((& lisa --version 2>&1) |
+        Where-Object { $_ -and ($_ -is [string]) })
     if ($LASTEXITCODE -ne 0) {
-        throw "The installed lisa executable failed to launch (exit $LASTEXITCODE): $lisaVersion"
+        throw "The installed lisa executable failed to launch (exit $LASTEXITCODE): $lisaVersionLines"
     }
-    Write-Host "  OK: $lisaVersion" -ForegroundColor Green
+    if ($lisaVersionLines.Count -eq 0) {
+        throw "The installed lisa executable printed no version output"
+    }
+    # lisa --version prints one line per installed component; a bare single
+    # lisa line comes from an older CLI release and is relabeled lisa-cli.
+    if ($lisaVersionLines.Count -eq 1 -and $lisaVersionLines[0] -like "lisa v*") {
+        $lisaVersionLines = @("lisa-cli v" + $lisaVersionLines[0].Substring(6))
+    }
+    foreach ($line in $lisaVersionLines) {
+        Write-Host "  OK: $line" -ForegroundColor Green
+    }
 
     $stepNo++
     Write-Step -Step $stepNo -Total $total -Message "Configuring providers in $($script:LisaHome)..."

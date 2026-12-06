@@ -180,7 +180,12 @@ function global:New-LisaSessionContext {}
 function global:Write-PostInstallGuidance { Write-Host "UNEXPECTED SUCCESS" }
 function global:uv { $global:LASTEXITCODE = 0; return "uv 0.0.0" }
 function global:lisa {
-    if ($args[0] -eq "--version") { $global:LASTEXITCODE = 0; return "lisa v0.5.0" }
+    if ($args[0] -eq "--version") {
+        $global:LASTEXITCODE = 0
+        Write-Output "lisa-cli v0.5.0"
+        Write-Output "lisa v0.7.0"
+        return
+    }
     if ($args[0] -eq "verify") { $global:LASTEXITCODE = 1; return 1 }
     $global:LASTEXITCODE = 0
     return 0
@@ -211,6 +216,46 @@ $bootstrapFailed = $false
 try { Install-LisaHarness } catch { $bootstrapFailed = $true }
 Assert-True $bootstrapFailed "SkipDiagnostics must not suppress model bootstrap failure"
 Remove-Item -LiteralPath $script:LisaHome -Recurse -Force -ErrorAction SilentlyContinue
+
+# Version relay: both component lines print, and a bare single lisa line
+# (older CLI releases) is relabeled lisa-cli.
+function global:lisa {
+    if ($args[0] -eq "--version") {
+        $global:LASTEXITCODE = 0
+        Write-Output "lisa-cli v0.5.0"
+        Write-Output "lisa v0.7.0"
+        return
+    }
+    $global:LASTEXITCODE = 0
+    return 0
+}
+function global:Invoke-Native { param([string]$FilePath, [string[]]$ArgumentList) return 0 }
+function global:Update-LisaModelManifest { $global:LASTEXITCODE = 0; return 0 }
+$script:LisaHome = Join-Path ([System.IO.Path]::GetTempPath()) ("lisa-version-test-" + [guid]::NewGuid().ToString("N"))
+$relayOutput = Install-LisaHarness 6>&1
+$relayText = ($relayOutput | Out-String)
+Assert-True ($relayText -match "OK: lisa-cli v0\.5\.0") "CLI version line must be printed"
+Assert-True ($relayText -match "OK: lisa v0\.7\.0") "Framework version line must be printed"
+Remove-Item -LiteralPath $script:LisaHome -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath ("Function:\lisa") -ErrorAction SilentlyContinue
+
+# A bare single lisa version line is relabeled as the CLI release.
+function global:lisa {
+    if ($args[0] -eq "--version") {
+        $global:LASTEXITCODE = 0
+        Write-Output "lisa v0.5.0"
+        return
+    }
+    $global:LASTEXITCODE = 0
+    return 0
+}
+$script:LisaHome = Join-Path ([System.IO.Path]::GetTempPath()) ("lisa-version-legacy-test-" + [guid]::NewGuid().ToString("N"))
+$legacyOutput = Install-LisaHarness 6>&1
+$legacyText = ($legacyOutput | Out-String)
+Assert-True ($legacyText -match "OK: lisa-cli v0\.5\.0") "Legacy bare version line must be relabeled as the CLI"
+Assert-True (-not ($legacyText -match "OK: lisa v0\.5\.0")) "Legacy bare version line must be relabeled, not echoed"
+Remove-Item -LiteralPath $script:LisaHome -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath ("Function:\lisa") -ErrorAction SilentlyContinue
 
 Write-Output "PowerShell installer tests passed"
 
