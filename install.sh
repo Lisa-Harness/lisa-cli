@@ -756,7 +756,18 @@ main() {
     if ! lisa_version=$(lisa --version 2>&1); then
         error_exit "The installed lisa executable failed to launch: $lisa_version"
     fi
-    printf "  OK: %s\n" "$lisa_version"
+    # lisa --version prints one line per installed component; a bare single
+    # lisa line comes from an older CLI release and is relabeled lisa-cli.
+    local line line_count
+    line_count=$(printf '%s\n' "$lisa_version" | grep -c .) || true
+    while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
+        if [[ "$line" == "lisa v"* && "$line_count" -eq 1 ]]; then
+            printf "  OK: lisa-cli v%s\n" "${line#lisa v}"
+        else
+            printf "  OK: %s\n" "$line"
+        fi
+    done <<< "$lisa_version"
 
     s=$((s + 1))
     step "$s" "$total" "Configuring providers in $LISA_HOME..."

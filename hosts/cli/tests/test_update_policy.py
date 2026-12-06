@@ -39,6 +39,24 @@ find-links = ["https://example.test/packages"]
 """
 
 
+def test_framework_package_version_installed() -> None:
+    """A co-installed framework member reports its release version."""
+    with patch("hosts.cli.update._pkg_version", return_value="0.7.0") as probe:
+        assert update.framework_package_version() == "0.7.0"
+    probe.assert_called_once_with("lisa-harness-sdk")
+
+
+def test_framework_package_version_missing_distribution() -> None:
+    """No framework distribution reports empty, never raises."""
+    import importlib.metadata as md
+
+    def _missing(name: str) -> str:
+        raise md.PackageNotFoundError(name)
+
+    with patch("hosts.cli.update._pkg_version", _missing):
+        assert update.framework_package_version() == ""
+
+
 def _tool(text: str) -> dict:
     return tomllib.loads(text)["tool"]
 

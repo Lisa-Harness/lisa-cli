@@ -299,6 +299,54 @@ grep -q 'UNEXPECTED SUCCESS' "$sandbox/main-output" &&
     error_exit "Success banner printed after verification failure"
 unset -f lisa
 
+# Installed-version lines relay what lisa --version reports: one line per
+# component. A bare lisa line (older CLI releases) is relabeled lisa-cli.
+SKIP_DIAGNOSTICS=true
+lisa() {
+    if [[ "$1" == --version ]]; then
+        printf 'lisa-cli v0.5.0\nlisa v0.7.0\n'
+        return 0
+    fi
+    if [[ "$1 $2" == "models discover" ]]; then
+        printf 'model_id: test\n' > "$LISA_HOME/state/models.proposed.yaml"
+        return 0
+    fi
+    if [[ "$1 $2" == "models apply" ]]; then
+        mkdir -p "$LISA_HOME/config"
+        printf 'model_id: test\n' > "$LISA_HOME/config/models.yaml"
+        return 0
+    fi
+    return 2
+}
+main > "$sandbox/version-output" 2>&1 || error_exit "Install main must succeed with stubs"
+grep -q 'OK: lisa-cli v0.5.0' "$sandbox/version-output" ||
+    error_exit "CLI version line must be printed"
+grep -q 'OK: lisa v0.7.0' "$sandbox/version-output" ||
+    error_exit "Framework version line must be printed"
+unset -f lisa
+
+# A bare lisa line (older CLI releases) is relabeled as the CLI release.
+lisa() {
+    if [[ "$1" == --version ]]; then printf 'lisa v0.5.0\n'; return 0; fi
+    if [[ "$1 $2" == "models discover" ]]; then
+        printf 'model_id: test\n' > "$LISA_HOME/state/models.proposed.yaml"
+        return 0
+    fi
+    if [[ "$1 $2" == "models apply" ]]; then
+        mkdir -p "$LISA_HOME/config"
+        printf 'model_id: test\n' > "$LISA_HOME/config/models.yaml"
+        return 0
+    fi
+    return 2
+}
+main > "$sandbox/version-legacy-output" 2>&1 ||
+    error_exit "Install main must succeed with a legacy CLI"
+grep -q 'OK: lisa-cli v0.5.0' "$sandbox/version-legacy-output" ||
+    error_exit "Legacy bare version line must be relabeled as the CLI"
+[[ $(grep -c 'OK: lisa' "$sandbox/version-legacy-output") -eq 1 ]] ||
+    error_exit "Legacy bare version must print exactly one OK line"
+unset -f lisa
+
 SKIP_DIAGNOSTICS=true
 lisa() { return 1; }
 if (main >/dev/null 2>&1); then

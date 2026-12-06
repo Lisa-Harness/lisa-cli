@@ -17,6 +17,8 @@ import sys
 import tempfile
 import tomllib
 from dataclasses import dataclass
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Final
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
@@ -36,6 +38,21 @@ FRAMEWORK_MEMBERS: Final = (
     ("lisa-pack-recovery", "sdk/packs/recovery"),
 )
 _FRAMEWORK_NAMES: Final = frozenset(name for name, _ in FRAMEWORK_MEMBERS)
+
+
+def framework_package_version() -> str:
+    """The installed Lisa framework release, or empty when not co-installed.
+
+    Framework members ship lockstep with a single version, so
+    ``lisa-harness-sdk`` stands in for the set; a missing distribution
+    (partial dev checkout, stripped metadata) reports empty, never raises.
+    """
+    try:
+        return _pkg_version("lisa-harness-sdk")
+    except PackageNotFoundError:
+        return ""
+
+
 _MODES: Final = ("keep", "latest", "version", "pin", "channel", "ref")
 _SOURCE_KEYS: Final = frozenset(
     {"specifier", "git", "url", "path", "directory", "editable", "index", "rev", "tag", "branch"}

@@ -421,7 +421,14 @@ def _cli_callback(
     _GROUP_HOIST.update(raw=raw, quiet=quiet, no_stdin=no_stdin, swap_keys=swap_keys)
     ctx.obj = {"raw": raw, "quiet": quiet, "no_stdin": no_stdin, "swap_keys": swap_keys}
     if version:
-        console.print(f"lisa v{_get_version()}")
+        # lazy: installed-framework metadata, deferred so help/version
+        # startup never pays for what isn't printed.
+        from hosts.cli.update import framework_package_version
+
+        console.print(f"lisa-cli v{_get_version()}")
+        framework = framework_package_version()
+        if framework:
+            console.print(f"lisa v{framework}")
         raise typer.Exit()
     if resume or continue_latest:
         # Session-resume entry: route to the interactive surface with the
